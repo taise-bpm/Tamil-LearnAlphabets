@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { UYIR_MEI_MATRIX, ALL_UYIR_MEI_LETTERS, VOWEL_SIGNS } from '../data/tamilAlphabet';
 import { LanguageSupportMode, TamilLetter } from '../types/alphabet';
 import { audioTutor } from '../utils/audio';
@@ -61,8 +61,20 @@ export const UyirMeiMatrix: React.FC<UyirMeiMatrixProps> = ({
     }
   };
 
+  // Allow dismissing the bottom sticky toast with Escape
+  useEffect(() => {
+    if (!selectedCell) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedCell(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedCell]);
+
   return (
-    <div className="space-y-4">
+    <div className={selectedCell ? 'pb-28 sm:pb-24' : ''}>
       <div className="bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden p-4 sm:p-6">
         {/* Header & Accurate Counts */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-100">
@@ -120,70 +132,6 @@ export const UyirMeiMatrix: React.FC<UyirMeiMatrixProps> = ({
             </div>
           </div>
         </div>
-
-        {/* Selected Cell Banner (kept above table so it is immediately reachable!) */}
-        {selectedCell && (
-          <div className="mt-4 p-3.5 sm:p-4 bg-gradient-to-r from-orange-50 via-amber-50 to-orange-50 rounded-2xl border border-orange-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-14 h-14 rounded-2xl bg-orange-600 text-white flex items-center justify-center font-bold tamil-font shadow-sm shrink-0 overflow-hidden px-1">
-                <span className={/[ொோௌ]/.test(selectedCell.letter) || selectedCell.letter.length >= 3 ? 'text-xl leading-none' : 'text-3xl leading-none'}>
-                  {selectedCell.letter}
-                </span>
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-base sm:text-lg font-bold text-slate-800 tamil-font">
-                    {selectedCell.consonant} + {selectedCell.vowelLetter} = {selectedCell.letter}
-                  </span>
-                  <button
-                    onClick={() => audioTutor.speakTamil(selectedCell.letter)}
-                    className="p-1.5 rounded-lg bg-orange-200 text-orange-900 hover:bg-orange-300 transition"
-                    aria-label={`Speak ${selectedCell.letter}`}
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 mt-1 text-xs">
-                  {showMl && (
-                    <span className="bg-emerald-100 text-emerald-900 font-semibold px-2 py-0.5 rounded-md malayalam-font inline-flex items-center gap-1">
-                      <span>{selectedCell.malayalam}</span>
-                      <button
-                        onClick={() => audioTutor.speakMalayalam(selectedCell.malayalam)}
-                        className="hover:text-emerald-700"
-                        aria-label={`Speak Malayalam ${selectedCell.malayalam}`}
-                      >
-                        <Volume2 className="w-3 h-3" />
-                      </button>
-                    </span>
-                  )}
-                  {showEn && (
-                    <span className="bg-blue-100 text-blue-900 font-mono font-semibold px-2 py-0.5 rounded-md">
-                      /{selectedCell.english}/
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={handleSendToPractice}
-                className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 transition active:scale-95"
-              >
-                <PenTool className="w-3.5 h-3.5" />
-                <span>{languageMode === 'malayalam' ? 'വരച്ച് പരിശീലിക്കാം' : 'Practice Drawing'}</span>
-              </button>
-              <button
-                onClick={() => setSelectedCell(null)}
-                className="p-2 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-white transition"
-                aria-label="Close selection"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* Matrix Table */}
         <div className="overflow-x-auto mt-4 pb-2">
@@ -282,6 +230,80 @@ export const UyirMeiMatrix: React.FC<UyirMeiMatrixProps> = ({
           )}
         </div>
       </div>
+
+      {/* Bottom Sticky Toast Bar for Selected Grid Item */}
+      {selectedCell && (
+        <div
+          className="fixed bottom-4 inset-x-3 sm:inset-x-6 z-40 flex justify-center pointer-events-none"
+          role="region"
+          aria-live="polite"
+          aria-label="Selected compound letter details"
+        >
+          <div className="pointer-events-auto w-full max-w-4xl p-3 sm:p-3.5 bg-white/95 backdrop-blur-md rounded-2xl border border-orange-200 shadow-2xl shadow-slate-900/15 ring-1 ring-orange-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white flex items-center justify-center font-bold tamil-font shadow-md shadow-orange-500/20 shrink-0 overflow-hidden px-1">
+                <span className={/[ொோௌ]/.test(selectedCell.letter) || selectedCell.letter.length >= 3 ? 'text-xl leading-none' : 'text-3xl leading-none'}>
+                  {selectedCell.letter}
+                </span>
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-base sm:text-lg font-bold text-slate-800 tamil-font">
+                    {selectedCell.consonant} + {selectedCell.vowelLetter} = {selectedCell.letter}
+                  </span>
+                  <button
+                    onClick={() => audioTutor.speakTamil(selectedCell.letter)}
+                    className="p-1.5 rounded-lg bg-orange-100 text-orange-800 hover:bg-orange-200 transition active:scale-95"
+                    aria-label={`Speak ${selectedCell.letter}`}
+                    title="Speak Tamil letter"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 mt-1 text-xs">
+                  {showMl && (
+                    <span className="bg-emerald-100 text-emerald-900 font-semibold px-2 py-0.5 rounded-md malayalam-font inline-flex items-center gap-1">
+                      <span>{selectedCell.malayalam}</span>
+                      <button
+                        onClick={() => audioTutor.speakMalayalam(selectedCell.malayalam)}
+                        className="hover:text-emerald-700"
+                        aria-label={`Speak Malayalam ${selectedCell.malayalam}`}
+                        title="Speak Malayalam equivalent"
+                      >
+                        <Volume2 className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+                  {showEn && (
+                    <span className="bg-blue-100 text-blue-900 font-mono font-semibold px-2 py-0.5 rounded-md">
+                      /{selectedCell.english}/
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 justify-end">
+              <button
+                onClick={handleSendToPractice}
+                className="flex-1 sm:flex-none justify-center px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-orange-500/20 flex items-center gap-1.5 transition active:scale-95"
+              >
+                <PenTool className="w-3.5 h-3.5" />
+                <span>{languageMode === 'malayalam' ? 'വരച്ച് പരിശീലിക്കാം' : 'Practice Drawing'}</span>
+              </button>
+              <button
+                onClick={() => setSelectedCell(null)}
+                className="p-2 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition"
+                aria-label="Close selection"
+                title="Close (Esc)"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

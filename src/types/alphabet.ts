@@ -42,4 +42,5 @@ export interface DrawingResult {
   coverageRatio: number;
   overflowRatio: number;
   matchedPixels: number;
+  overlayDataUrl?: string;     // Visual diff overlay (green = on guide, coral = off guide)
 }

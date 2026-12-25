@@ -302,8 +302,8 @@ export const UYIR_LETTERS: TamilLetter[] = [
       en: 'Vowel (Long)'
     },
     malayalam: 'ഓ',
-    malayalamName: 'ദീർഘ ഓ (Oo)',
-    english: 'oo',
+    malayalamName: 'ദീർഘ ഓ (Oa)',
+    english: 'oa',
     soundDescriptionEn: "Long 'o' sound, like 'o' in 'boat' or 'home'",
     soundDescriptionMl: "'ഓ'കാരം - ഓടം, ഓണം എന്നിവയിലെ ദീർഘസ്വരം",
     example: {
@@ -753,7 +753,7 @@ export const GRANTHA_LETTERS: TamilLetter[] = [
     },
     malayalam: 'ശ',
     malayalamName: 'ശ (Sha / ശ് - മൃദു സ്വരം)',
-    english: 'sha / sh',
+    english: 'śa / sha',
     soundDescriptionEn: "Soft palatal fricative sound like 'sh' in 'Shiva', 'sugar', or 'cashmere'",
     soundDescriptionMl: "മലയാളത്തിലെ മൃദുവായ 'ശ' എന്ന സ്വരം (ഉദാ: ശിവൻ, ശാന്തി, ശ്രീ)",
     example: {
@@ -782,7 +782,7 @@ export const GRANTHA_LETTERS: TamilLetter[] = [
     },
     malayalam: 'ഷ',
     malayalamName: 'ഷ (Ssa / ഷ - കട്ടിയുള്ള സ്വരം)',
-    english: 'ssa / sh',
+    english: 'ṣa / ssa',
     soundDescriptionEn: "Retroflex 'sh' pronounced with tongue curled back towards palate (like in 'pushpam')",
     soundDescriptionMl: "മലയാളത്തിലെ കട്ടിയുള്ള 'ഷ' എന്ന മൂർദ്ധന്യ സ്വരം (ഉദാ: പുഷ്പം, വർഷം, കഷ്ടം)",
     example: {
@@ -927,11 +927,12 @@ export const ALL_LETTERS: TamilLetter[] = [
 ];
 
 // Uyir-Mei Combinations Generator (உயிர்மெய் எழுத்துக்கள்)
-// 18 Consonants x 12 Vowels
+// 18 Traditional Tamil Consonants + 6 Grantha Consonants x 12 Vowels = 288
 export interface UyirMeiRow {
   consonant: string;
   consonantMl: string;
   consonantEn: string;
+  group: 'tamil' | 'grantha';
   combinations: {
     letter: string;
     vowelLetter: string;
@@ -942,35 +943,35 @@ export interface UyirMeiRow {
   }[];
 }
 
-const CONSONANT_BASES = [
-  { ta: 'க', ml: 'ക', en: 'k' },
-  { ta: 'ங', ml: 'ങ', en: 'ng' },
-  { ta: 'ச', ml: 'ച', en: 'ch' },
-  { ta: 'ஜ', ml: 'ജ', en: 'j' },
-  { ta: 'ஞ', ml: 'ഞ', en: 'ny' },
-  { ta: 'ட', ml: 'ട', en: 't' },
-  { ta: 'ண', ml: 'ണ', en: 'nn' },
-  { ta: 'த', ml: 'ത', en: 'th' },
-  { ta: 'ந', ml: 'ന', en: 'n' },
-  { ta: 'ப', ml: 'പ', en: 'p' },
-  { ta: 'ம', ml: 'മ', en: 'm' },
-  { ta: 'ய', ml: 'യ', en: 'y' },
-  { ta: 'ர', ml: 'ര', en: 'r' },
-  { ta: 'ல', ml: 'ല', en: 'l' },
-  { ta: 'வ', ml: 'വ', en: 'v' },
-  { ta: 'ஶ', ml: 'ശ', en: 'sh' },
-  { ta: 'ஷ', ml: 'ഷ', en: 'sh' },
-  { ta: 'ஸ', ml: 'സ', en: 's' },
-  { ta: 'ஹ', ml: 'ഹ', en: 'h' },
-  { ta: 'ழ', ml: 'ഴ', en: 'zh' },
-  { ta: 'ள', ml: 'ള', en: 'll' },
-  { ta: 'ற', ml: 'റ', en: 'rr' },
-  { ta: 'ன', ml: 'ന', en: 'n' },
+const CONSONANT_BASES: { ta: string; ml: string; en: string; group: 'tamil' | 'grantha' }[] = [
+  { ta: 'க', ml: 'ക', en: 'k', group: 'tamil' },
+  { ta: 'ங', ml: 'ങ', en: 'ng', group: 'tamil' },
+  { ta: 'ச', ml: 'ച', en: 'ch', group: 'tamil' },
+  { ta: 'ஞ', ml: 'ഞ', en: 'ny', group: 'tamil' },
+  { ta: 'ட', ml: 'ട', en: 't', group: 'tamil' },
+  { ta: 'ண', ml: 'ണ', en: 'nn', group: 'tamil' },
+  { ta: 'த', ml: 'ത', en: 'th', group: 'tamil' },
+  { ta: 'ந', ml: 'ന', en: 'n', group: 'tamil' },
+  { ta: 'ப', ml: 'പ', en: 'p', group: 'tamil' },
+  { ta: 'ம', ml: 'മ', en: 'm', group: 'tamil' },
+  { ta: 'ய', ml: 'യ', en: 'y', group: 'tamil' },
+  { ta: 'ர', ml: 'ര', en: 'r', group: 'tamil' },
+  { ta: 'ல', ml: 'ല', en: 'l', group: 'tamil' },
+  { ta: 'வ', ml: 'വ', en: 'v', group: 'tamil' },
+  { ta: 'ழ', ml: 'ഴ', en: 'zh', group: 'tamil' },
+  { ta: 'ள', ml: 'ള', en: 'll', group: 'tamil' },
+  { ta: 'ற', ml: 'റ', en: 'rr', group: 'tamil' },
+  { ta: 'ன', ml: 'ന', en: 'n', group: 'tamil' },
   // Grantha consonants
-  { ta: 'க்ஷ', ml: 'ക്ഷ', en: 'ksh' }
+  { ta: 'ஜ', ml: 'ജ', en: 'j', group: 'grantha' },
+  { ta: 'ஶ', ml: 'ശ', en: 'ś', group: 'grantha' },
+  { ta: 'ஷ', ml: 'ഷ', en: 'ṣ', group: 'grantha' },
+  { ta: 'ஸ', ml: 'സ', en: 's', group: 'grantha' },
+  { ta: 'ஹ', ml: 'ഹ', en: 'h', group: 'grantha' },
+  { ta: 'க்ஷ', ml: 'ക്ഷ', en: 'ksh', group: 'grantha' }
 ];
 
-const VOWEL_SIGNS = [
+export const VOWEL_SIGNS = [
   { taSign: '', taVowel: 'அ', mlSign: '', mlVowel: 'അ', enVowel: 'a' },
   { taSign: 'ா', taVowel: 'ஆ', mlSign: 'ാ', mlVowel: 'ആ', enVowel: 'aa' },
   { taSign: 'ி', taVowel: 'இ', mlSign: 'ി', mlVowel: 'ഇ', enVowel: 'i' },
@@ -981,7 +982,7 @@ const VOWEL_SIGNS = [
   { taSign: 'ே', taVowel: 'ஏ', mlSign: 'േ', mlVowel: 'ഏ', enVowel: 'ae' },
   { taSign: 'ை', taVowel: 'ஐ', mlSign: 'ൈ', mlVowel: 'ഐ', enVowel: 'ai' },
   { taSign: 'ொ', taVowel: 'ஒ', mlSign: 'ൊ', mlVowel: 'ഒ', enVowel: 'o' },
-  { taSign: 'ோ', taVowel: 'ஓ', mlSign: 'ോ', mlVowel: 'ഓ', enVowel: 'oo' },
+  { taSign: 'ோ', taVowel: 'ஓ', mlSign: 'ോ', mlVowel: 'ഓ', enVowel: 'oa' },
   { taSign: 'ௌ', taVowel: 'ஔ', mlSign: 'ൗ', mlVowel: 'ഔ', enVowel: 'au' }
 ];
 
@@ -1003,6 +1004,7 @@ export const UYIR_MEI_MATRIX: UyirMeiRow[] = CONSONANT_BASES.map(c => {
     consonant: c.ta,
     consonantMl: c.ml,
     consonantEn: c.en,
+    group: c.group,
     combinations: VOWEL_SIGNS.map(v => {
       let combinedTa = '';
       if (v.taVowel === 'அ') {

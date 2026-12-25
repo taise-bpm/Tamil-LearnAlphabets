@@ -91,44 +91,78 @@ export function evaluateDrawing(
   }
 
   // 4. Create a dilated target mask (tolerance buffer for handwriting stroke width)
-  // 12px dilation radius gives comfortable natural writing room
+  // Fill every pixel inside a circular tolerance radius around target strokes
   const toleranceRadius = 14;
+  const rSq = toleranceRadius * toleranceRadius;
   const dilatedTarget = new Uint8Array(width * height);
 
   for (let y = 0; y < height; y += 2) {
     for (let x = 0; x < width; x += 2) {
       const idx = (y * width + x) * 4 + 3;
       if (targetPixels[idx] > 40) {
-        // Mark circle of radius toleranceRadius
         const yStart = Math.max(0, y - toleranceRadius);
         const yEnd = Math.min(height - 1, y + toleranceRadius);
         const xStart = Math.max(0, x - toleranceRadius);
         const xEnd = Math.min(width - 1, x + toleranceRadius);
 
-        for (let dy = yStart; dy <= yEnd; dy += 2) {
-          for (let dx = xStart; dx <= xEnd; dx += 2) {
-            dilatedTarget[dy * width + dx] = 1;
+        for (let dy = yStart; dy <= yEnd; dy++) {
+          const distY = dy - y;
+          const distYSq = distY * distY;
+          const rowOffset = dy * width;
+          for (let dx = xStart; dx <= xEnd; dx++) {
+            const distX = dx - x;
+            if (distX * distX + distYSq <= rSq) {
+              dilatedTarget[rowOffset + dx] = 1;
+            }
           }
         }
       }
     }
   }
 
-  // 5. Measure coverage and precision
+  // 5. Measure coverage and precision, and build a visual hit/miss overlay
   let matchedUserPixels = 0;
   let outOfBoundsUserPixels = 0;
 
+  const overlayCanvas = document.createElement('canvas');
+  overlayCanvas.width = width;
+  overlayCanvas.height = height;
+  const overlayCtx = overlayCanvas.getContext('2d');
+  const overlayData = overlayCtx ? overlayCtx.createImageData(width, height) : null;
+
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const idx = (y * width + x) * 4 + 3;
-      if (userPixels[idx] > 30) {
-        if (dilatedTarget[y * width + x] === 1) {
+      const pixelIdx = y * width + x;
+      const idx = pixelIdx * 4;
+      const userAlpha = userPixels[idx + 3];
+      const onGuide = dilatedTarget[pixelIdx] === 1;
+
+      if (userAlpha > 30) {
+        if (onGuide) {
           matchedUserPixels++;
+          if (overlayData) {
+            overlayData.data[idx] = 16;      // emerald-500
+            overlayData.data[idx + 1] = 185;
+            overlayData.data[idx + 2] = 129;
+            overlayData.data[idx + 3] = 220;
+          }
         } else {
           outOfBoundsUserPixels++;
+          if (overlayData) {
+            overlayData.data[idx] = 244;     // rose-500
+            overlayData.data[idx + 1] = 63;
+            overlayData.data[idx + 2] = 94;
+            overlayData.data[idx + 3] = 210;
+          }
         }
       }
     }
+  }
+
+  let overlayDataUrl: string | undefined;
+  if (overlayCtx && overlayData) {
+    overlayCtx.putImageData(overlayData, 0, 0);
+    overlayDataUrl = overlayCanvas.toDataURL();
   }
 
   // Check target coverage: what fraction of the target's primary areas were touched?
@@ -215,7 +249,8 @@ export function evaluateDrawing(
     feedbackMl,
     coverageRatio: Math.round(blockCoverage * 100),
     overflowRatio: Math.round((outOfBoundsUserPixels / (userPixelCount || 1)) * 100),
-    matchedPixels: matchedUserPixels
+    matchedPixels: matchedUserPixels,
+    overlayDataUrl
   };
 }
 

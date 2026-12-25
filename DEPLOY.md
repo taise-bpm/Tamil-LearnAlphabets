@@ -1,42 +1,52 @@
 # Deployment Guide: GlobeHost cPanel (tamil.taise.in)
 
-Follow these steps to deploy the app to GlobeHost cPanel:
-
-### 1. Build the Project
-Run:
-```bash
-npm run build
-```
-This generates the production files inside the `dist/` directory, including:
-- `.htaccess` (HTTPS redirect, SPA rewrites, compression, caching)
-- `index.html` (with canonical tag `https://tamil.taise.in/`, SEO meta tags, JSON-LD schema)
-- `sitemap.xml` & `robots.txt`
-- `site.webmanifest` & `favicon.svg` & `og-image.svg`
-- `assets/` (optimized JavaScript and CSS bundles)
+This project includes an automated **GitHub Actions FTP deployment workflow** at `.github/workflows/deploy.yml` that builds the Vite app (`npm ci && npm run build`) and uploads `dist/` (including `.htaccess`, `sitemap.xml`, and `robots.txt`) whenever you push to `main`.
 
 ---
 
-### 2. Upload to GlobeHost cPanel
+## 1. Automated Deployment via GitHub Actions (Recommended)
 
-1. **Log in to your GlobeHost cPanel**.
-2. Open **Subdomains** (under Domains):
-   - Make sure subdomain `tamil.taise.in` is created.
-   - Note its document root (typically `public_html/tamil` or `public_html/tamil.taise.in`).
-3. Open **File Manager** (under Files).
-4. Navigate to the document root directory for `tamil.taise.in`.
-5. **Upload the contents of `dist/`**:
-   - Tip: You can zip the contents inside `dist/` (e.g. `tamil-build.zip`), upload it via File Manager, and click **Extract**.
-   - Make sure the files are extracted directly into the subdomain root directory (so `index.html` and `.htaccess` are directly in that folder, not nested inside another `dist` folder).
-6. **Ensure Hidden Files are Visible**:
-   - In cPanel File Manager, click **Settings** (top right) and check **"Show Hidden Files (dotfiles)"** to make sure `.htaccess` is visible and uploaded.
+### Step A: Create an FTP Account in GlobeHost cPanel
+1. Log in to **GlobeHost cPanel**.
+2. Go to **Files → FTP Accounts**.
+3. Create an FTP account (or use an existing one):
+   - **Directory**: Point it directly to your subdomain's document root (typically `public_html/tamil` or `public_html/tamil.taise.in`).
+   - Note the **full FTP username** (usually `something@taise.in`), **password**, and **FTP server hostname** shown under *Configure FTP Client*.
+
+### Step B: Add GitHub Repository Secrets
+In your GitHub repository, go to **Settings → Secrets and variables → Actions → New repository secret**, and add:
+
+| Secret Name | Required | Example Value | Notes |
+| :--- | :---: | :--- | :--- |
+| `FTP_SERVER` | Yes | `ftp.taise.in` | Or the exact cPanel server hostname (preferred for FTPS TLS validation) |
+| `FTP_USERNAME` | Yes | `deploy@taise.in` | Full FTP username from cPanel |
+| `FTP_PASSWORD` | Yes | `••••••••` | FTP account password |
+| `FTP_SERVER_DIR` | Optional | `./` or `/public_html/tamil/` | Must end with `/`. Leave unset (`./`) if the FTP account is already rooted inside `tamil.taise.in` |
+| `FTP_PORT` | Optional | `21` | Defaults to `21` |
+| `FTP_PROTOCOL` | Optional | `ftps` | Defaults to `ftps`; can be set to `ftps-legacy` or `ftp` if required by your host |
+
+> **Tip:** The workflow excludes `.well-known/**` and `cgi-bin/**` so cPanel AutoSSL (Let's Encrypt) renewals are never disturbed.
+
+### Step C: Trigger Deployment
+- Push any commit to the `main` branch, **or**
+- Go to **Actions → Deploy to GlobeHost cPanel (FTP) → Run workflow** to deploy manually.
+
+> **Troubleshooting FTPS certificate mismatch:** If the FTP step fails with a TLS hostname error when using `ftp.taise.in`, replace `FTP_SERVER` with the exact server hostname shown on the right side of cPanel (or under *FTP Accounts → Configure FTP Client*).
 
 ---
 
-### 3. Google Search Console & SEO Verification
+## 2. Manual Upload Fallback
+
+If you ever want to upload manually:
+1. Run `npm run build`.
+2. In cPanel **File Manager**, open **Settings** (top right) and check **Show Hidden Files (dotfiles)** so `.htaccess` is included.
+3. Zip the **contents** inside `dist/` (not the `dist` folder itself), upload it to the `tamil.taise.in` document root, and click **Extract**.
+
+---
+
+## 3. Google Search Console & SEO Verification
 
 1. Go to [Google Search Console](https://search.google.com/search-console).
 2. Add your property: `https://tamil.taise.in/`
-3. Submit the sitemap:
-   - Go to **Sitemaps** on the left menu.
-   - Enter `sitemap.xml` and click **Submit**.
-4. Request indexing for the homepage to speed up Google indexing.
+3. Open **Sitemaps**, enter `sitemap.xml`, and click **Submit**.
+4. Request indexing for `https://tamil.taise.in/`.

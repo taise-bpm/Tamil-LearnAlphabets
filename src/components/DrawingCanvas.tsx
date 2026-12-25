@@ -30,7 +30,7 @@ interface DrawingCanvasProps {
 const GUIDE_LEVELS: { value: number; labelEn: string; labelMl: string }[] = [
   { value: 0, labelEn: 'Off', labelMl: 'ഓഫ്' },
   { value: 0.25, labelEn: 'Light', labelMl: 'ലഘു' },
-  { value: 0.5, labelEn: 'Strong', labelMl: 'തെളിഞ്ഞത്' }
+  { value: 0.5, labelEn: 'Strong', labelMl: 'കട്ട' }
 ];
 
 const BRUSH_COLORS = [
@@ -42,10 +42,13 @@ const BRUSH_COLORS = [
 ];
 
 const BRUSH_SIZES = [
-  { size: 8, labelEn: 'Fine', labelMl: 'നേരിയത്' },
-  { size: 14, labelEn: 'Medium', labelMl: 'സാധാരണം' },
-  { size: 22, labelEn: 'Thick', labelMl: 'കട്ടിയുള്ളത്' }
+  { size: 8, dot: 6, labelEn: 'Fine', labelMl: 'നേരിയത്' },
+  { size: 14, dot: 10, labelEn: 'Medium', labelMl: 'സാധാരണം' },
+  { size: 22, dot: 14, labelEn: 'Thick', labelMl: 'കട്ടിയുള്ളത്' }
 ];
+
+const CANVAS_W = 500;
+const CANVAS_H = 400;
 
 export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   letter,
@@ -57,6 +60,8 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   savedScore
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const guideCanvasRef = useRef<HTMLCanvasElement>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
   const isDrawingRef = useRef(false);
   const animTimerRef = useRef<number | null>(null);
 
@@ -74,7 +79,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   const showEn = languageMode === 'both' || languageMode === 'english';
   const showMl = languageMode === 'both' || languageMode === 'malayalam';
 
-  // Dynamically calculate optimal font size so multi-part letters (like ஶொ, கொ, க்ஷ) never overflow
+  // Dynamically calculate optimal font size so multi-part letters (like ஶொ, கொ, க்ஷ) fit comfortably
   const letterFontSize = (() => {
     const text = letter.letter;
     if (/[ொோௌ]/.test(text) || text.length >= 3) {
@@ -88,6 +93,41 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     }
     return 245;
   })();
+
+  // Draw the guide letter on a synchronized 500x400 canvas using the EXACT same
+  // font metrics and centering as strokeEvaluator.ts — guarantees 1:1 accuracy on all screen sizes!
+  const renderGlyphToCanvas = useCallback(
+    (target: HTMLCanvasElement | null, color: string) => {
+      if (!target) return;
+      const ctx = target.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, target.width, target.height);
+      ctx.font = `bold ${letterFontSize}px "Noto Sans Tamil", "Mukta Malar", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = color;
+      ctx.fillText(letter.letter, target.width / 2, target.height / 2);
+    },
+    [letter.letter, letterFontSize]
+  );
+
+  useEffect(() => {
+    renderGlyphToCanvas(guideCanvasRef.current, '#0f172a');
+    renderGlyphToCanvas(previewCanvasRef.current, '#f97316');
+
+    let cancelled = false;
+    if (typeof document !== 'undefined' && 'fonts' in document) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) {
+          renderGlyphToCanvas(guideCanvasRef.current, '#0f172a');
+          renderGlyphToCanvas(previewCanvasRef.current, '#f97316');
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [renderGlyphToCanvas]);
 
   const stopAnimation = useCallback(() => {
     if (animTimerRef.current !== null) {
@@ -111,7 +151,6 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     stopAnimation();
   }, [stopAnimation]);
 
-  // Reset canvas whenever letter changes
   useEffect(() => {
     clearCanvas();
     return () => stopAnimation();
@@ -167,17 +206,15 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     saveSnapshot();
     const { x, y } = getCoordinates(e);
 
-    // Clear previous diff overlay as soon as the user resumes drawing
     if (showOverlay) setShowOverlay(false);
     if (result) setResult(null);
 
-    // Render an immediate dot so single taps (essential for pulli dots & ஃ) work reliably
+    // Draw an immediate filled dot so single taps (essential for pulli dots & ஃ) register
     ctx.fillStyle = brushColor;
     ctx.beginPath();
     ctx.arc(x, y, brushWidth / 2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Prepare continuous stroke path
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineCap = 'round';
@@ -240,6 +277,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
 
   const triggerStrokeDemo = () => {
     stopAnimation();
+    renderGlyphToCanvas(previewCanvasRef.current, '#f97316');
     setShowAnimation(true);
     setAnimProgress(0);
     let p = 0;
@@ -261,7 +299,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     }, 36);
   };
 
-  // Keyboard shortcuts: Ctrl/Cmd+Z for Undo, Enter for Check
+  // Keyboard shortcuts (desktop)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -282,33 +320,33 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   return (
     <div className="bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden flex flex-col">
       {/* Compact Canvas Header */}
-      <div className="bg-gradient-to-r from-orange-50/90 via-amber-50/60 to-white px-4 py-3 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-2xl bg-orange-600 text-white flex items-center justify-center font-bold shadow-sm shadow-orange-500/20 tamil-font shrink-0 overflow-hidden px-1">
-            <span className={letter.letter.length >= 2 || /[ொோௌ]/.test(letter.letter) ? 'text-lg leading-none' : 'text-2xl leading-none'}>
+      <div className="bg-gradient-to-r from-orange-50/90 via-amber-50/60 to-white px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-slate-200/80 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-orange-600 text-white flex items-center justify-center font-bold shadow-sm shadow-orange-500/20 tamil-font shrink-0 overflow-hidden px-1">
+            <span className={letter.letter.length >= 2 || /[ொோௌ]/.test(letter.letter) ? 'text-base sm:text-lg leading-none' : 'text-xl sm:text-2xl leading-none'}>
               {letter.letter}
             </span>
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-bold text-slate-800 text-sm sm:text-base">
-                {languageMode === 'malayalam' ? 'എഴുതി പരിശീലിക്കാം' : 'Trace & Draw'}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <h3 className="font-bold text-slate-800 text-sm sm:text-base leading-tight">
+                {languageMode === 'malayalam' ? 'എഴുതി പഠിക്കാം' : 'Trace & Draw'}
               </h3>
               {savedScore !== undefined && savedScore >= 75 && (
-                <span className="inline-flex items-center gap-1 text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">
+                <span className="inline-flex items-center gap-0.5 text-[10px] sm:text-[11px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full font-semibold">
                   <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                   <span>{savedScore}%</span>
                 </span>
               )}
               {positionLabel && (
-                <span className="text-[11px] font-medium text-slate-400">
+                <span className="text-[10px] sm:text-[11px] font-medium text-slate-400">
                   {positionLabel}
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-500 truncate">
+            <p className="text-[11px] text-slate-500 truncate mt-0.5">
               {showMl && (
-                <span className="malayalam-font font-semibold text-emerald-700 mr-2">
+                <span className="malayalam-font font-semibold text-emerald-700 mr-1.5">
                   {letter.malayalam}
                 </span>
               )}
@@ -321,35 +359,37 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
           </div>
         </div>
 
-        {/* Pronunciation Triggers */}
-        <div className="flex items-center gap-2">
+        {/* Pronunciation Triggers (comfortable touch targets) */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             onClick={() => audioTutor.speakTamil(letter.letter)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-100 hover:bg-orange-200 text-orange-800 rounded-xl text-xs font-semibold transition active:scale-95"
+            className="flex items-center gap-1 px-2.5 sm:px-3 min-h-[40px] bg-orange-100 hover:bg-orange-200 text-orange-800 rounded-xl text-xs font-semibold transition active:scale-95"
             aria-label={`Play Tamil pronunciation for ${letter.letter}`}
+            title="Tamil audio"
           >
-            <Volume2 className="w-3.5 h-3.5 text-orange-600" />
-            <span className="tamil-font font-bold">{letter.letter}</span>
+            <Volume2 className="w-4 h-4 text-orange-600 shrink-0" />
+            <span className="tamil-font font-bold hidden sm:inline">{letter.letter}</span>
           </button>
 
           {showMl && (
             <button
               onClick={() => audioTutor.speakMalayalam(letter.malayalam)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 rounded-xl text-xs font-semibold transition active:scale-95"
+              className="flex items-center gap-1 px-2.5 sm:px-3 min-h-[40px] bg-emerald-100 hover:bg-emerald-200 text-emerald-900 rounded-xl text-xs font-semibold transition active:scale-95"
               aria-label={`Play Malayalam pronunciation for ${letter.malayalam}`}
+              title="Malayalam audio"
             >
-              <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span className="malayalam-font font-bold">{letter.malayalam}</span>
+              <Volume2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="malayalam-font font-bold hidden sm:inline">{letter.malayalam}</span>
+              <span className="sm:hidden text-[10px] font-bold">ML</span>
             </button>
           )}
         </div>
       </div>
 
       {/* Guide Controls Sub-bar */}
-      <div className="px-4 py-2 bg-slate-50/80 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        {/* Guide Opacity Segmented Control */}
+      <div className="px-3.5 sm:px-4 py-2 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between gap-2 text-[11px]">
         <div className="flex items-center gap-1.5">
-          <span className="text-slate-500 font-semibold">
+          <span className="text-slate-500 font-semibold hidden sm:inline">
             {languageMode === 'malayalam' ? 'മാതൃക:' : 'Guide:'}
           </span>
           <div className="inline-flex bg-slate-200/70 p-0.5 rounded-lg">
@@ -357,7 +397,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
               <button
                 key={level.value}
                 onClick={() => setGuideOpacity(level.value)}
-                className={`px-2 py-0.5 rounded-md font-semibold transition ${
+                className={`px-2.5 py-1 rounded-md font-semibold transition min-h-[30px] ${
                   guideOpacity === level.value
                     ? 'bg-white text-slate-800 shadow-sm'
                     : 'text-slate-500 hover:text-slate-800'
@@ -369,12 +409,11 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
           </div>
         </div>
 
-        {/* Right Quick Actions: Demo & Comparison Overlay Toggle */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {result?.overlayDataUrl && (
             <button
               onClick={() => setShowOverlay(prev => !prev)}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition border ${
+              className={`flex items-center gap-1 px-2.5 py-1 min-h-[32px] rounded-lg font-semibold transition border ${
                 showOverlay
                   ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
                   : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -382,61 +421,62 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
               title="Toggle green/red accuracy comparison overlay"
             >
               {showOverlay ? <Layers className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              <span>{showOverlay ? (languageMode === 'malayalam' ? 'താരതമ്യം: ഓൺ' : 'Overlay: On') : (languageMode === 'malayalam' ? 'താരതമ്യം: ഓഫ്' : 'Overlay: Off')}</span>
+              <span className="hidden sm:inline">
+                {showOverlay
+                  ? (languageMode === 'malayalam' ? 'താരതമ്യം: ഓൺ' : 'Overlay: On')
+                  : (languageMode === 'malayalam' ? 'താരതമ്യം: ഓഫ്' : 'Overlay: Off')}
+              </span>
+              <span className="sm:hidden">
+                {showOverlay ? 'On' : 'Off'}
+              </span>
             </button>
           )}
 
           <button
             onClick={triggerStrokeDemo}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-orange-50 text-slate-700 border border-slate-200 font-semibold transition active:scale-95"
+            className="flex items-center gap-1 px-2.5 py-1 min-h-[32px] rounded-lg bg-white hover:bg-orange-50 text-slate-700 border border-slate-200 font-semibold transition active:scale-95"
+            aria-label="Preview letter shape"
           >
             <Play className="w-3.5 h-3.5 text-orange-600" />
-            <span>{languageMode === 'malayalam' ? 'കാണിക്കുക' : 'Preview'}</span>
+            <span>{languageMode === 'malayalam' ? 'കാണുക' : 'Preview'}</span>
           </button>
         </div>
       </div>
 
-      {/* Main Drawing Area */}
-      <div className="relative bg-slate-50/70 canvas-grid-pattern flex items-center justify-center p-3 sm:p-5 select-none touch-none overflow-hidden">
-        <div className="relative w-full max-w-[500px] aspect-[5/4] flex items-center justify-center">
-          {/* Baseline & center guide crosshairs */}
+      {/* Main Drawing Area — pixel-exact synced 500×400 guide + drawing layers */}
+      <div className="relative bg-slate-50/70 canvas-grid-pattern flex items-center justify-center p-2.5 sm:p-5 select-none touch-none overscroll-contain overflow-hidden">
+        <div className="relative w-full max-w-[500px] aspect-[5/4]">
+          {/* Crosshairs */}
           <div className="absolute inset-0 pointer-events-none rounded-2xl overflow-hidden">
             <div className="absolute left-0 right-0 top-1/2 border-t border-dashed border-slate-300/60" />
             <div className="absolute top-0 bottom-0 left-1/2 border-l border-dashed border-slate-300/60" />
           </div>
 
-          {/* Ghost / Tracing Background Guide */}
-          <div
-            className="absolute inset-0 flex items-center justify-center pointer-events-none transition-opacity duration-200"
+          {/* Synchronized Background Guide Canvas (exact 1:1 match with strokeEvaluator.ts!) */}
+          <canvas
+            ref={guideCanvasRef}
+            width={CANVAS_W}
+            height={CANVAS_H}
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full pointer-events-none transition-opacity duration-200"
             style={{ opacity: showOverlay ? Math.max(guideOpacity, 0.22) : guideOpacity }}
-          >
-            <span
-              className="tamil-font font-bold text-slate-900 select-none leading-none"
-              style={{
-                fontSize: `clamp(72px, ${Math.round(letterFontSize * 0.2)}vw, ${letterFontSize}px)`,
-                userSelect: 'none'
-              }}
-            >
-              {letter.letter}
-            </span>
-          </div>
+          />
 
-          {/* Animated preview overlay */}
-          {showAnimation && (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-              <span
-                className="tamil-font font-bold text-orange-500/80 select-none leading-none"
-                style={{
-                  fontSize: `clamp(72px, ${Math.round(letterFontSize * 0.2)}vw, ${letterFontSize}px)`,
-                  clipPath: `inset(0 ${(1 - animProgress) * 100}% 0 0)`
-                }}
-              >
-                {letter.letter}
-              </span>
-            </div>
-          )}
+          {/* Synchronized Animated Preview Canvas */}
+          <canvas
+            ref={previewCanvasRef}
+            width={CANVAS_W}
+            height={CANVAS_H}
+            aria-hidden="true"
+            className={`absolute inset-0 w-full h-full pointer-events-none z-10 transition-opacity ${
+              showAnimation ? 'opacity-80' : 'opacity-0'
+            }`}
+            style={{
+              clipPath: `inset(0 ${(1 - animProgress) * 100}% 0 0)`
+            }}
+          />
 
-          {/* Evaluation Diff Overlay (green = matched, rose = outside guide) */}
+          {/* Evaluation Diff Overlay */}
           {showOverlay && result?.overlayDataUrl && (
             <img
               src={result.overlayDataUrl}
@@ -445,16 +485,16 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
             />
           )}
 
-          {/* Interactive HTML5 Canvas */}
+          {/* Interactive Drawing Canvas */}
           <canvas
             ref={canvasRef}
-            width={500}
-            height={400}
+            width={CANVAS_W}
+            height={CANVAS_H}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
             onPointerCancel={handlePointerEnd}
-            className={`relative z-10 w-full h-full cursor-crosshair rounded-2xl border-2 border-dashed border-slate-300 hover:border-orange-400 transition-colors bg-transparent ${
+            className={`relative z-10 w-full h-full cursor-crosshair rounded-2xl border-2 border-dashed border-slate-300 hover:border-orange-400 transition-colors bg-transparent touch-none ${
               showOverlay ? 'opacity-20' : 'opacity-100'
             }`}
           />
@@ -473,23 +513,23 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
             </div>
           )}
 
-          {/* Subtle empty-canvas hint */}
+          {/* Empty-canvas hint */}
           {!hasStrokes && !showAnimation && (
-            <div className="absolute bottom-2.5 inset-x-0 flex justify-center pointer-events-none z-20">
-              <span className="text-[11px] font-medium text-slate-400 bg-white/80 px-2.5 py-0.5 rounded-full">
+            <div className="absolute bottom-2 inset-x-0 flex justify-center pointer-events-none z-20 px-2">
+              <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 bg-white/85 px-2.5 py-0.5 rounded-full text-center">
                 {languageMode === 'malayalam'
-                  ? 'വിരലോ മൗസോ ഉപയോഗിച്ച് വരയ്ക്കുക (കുത്തിടാൻ ടാപ്പ് ചെയ്യാം)'
-                  : 'Draw with mouse, touch, or stylus • Tap for dots'}
+                  ? 'വിരലോ മൗസോ ഉപയോഗിച്ച് വരയ്ക്കാം'
+                  : 'Draw here • Tap for dots'}
               </span>
             </div>
           )}
         </div>
       </div>
 
-      {/* Accuracy Evaluation Result Card (placed right under canvas for instant feedback) */}
+      {/* Accuracy Evaluation Result Card */}
       {result && (
         <div
-          className={`px-4 py-3.5 border-t animate-fade-in ${
+          className={`px-3.5 sm:px-4 py-3 border-t animate-fade-in ${
             result.accuracy >= 75
               ? 'bg-emerald-50/90 border-emerald-200'
               : result.accuracy >= 50
@@ -497,10 +537,10 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
               : 'bg-rose-50/90 border-rose-200'
           }`}
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-3">
               <div
-                className={`w-14 h-14 rounded-2xl flex flex-col items-center justify-center font-bold shadow-sm shrink-0 ${
+                className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex flex-col items-center justify-center font-bold shadow-sm shrink-0 ${
                   result.accuracy >= 75
                     ? 'bg-emerald-600 text-white'
                     : result.accuracy >= 50
@@ -508,7 +548,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
                     : 'bg-rose-500 text-white'
                 }`}
               >
-                <span className="text-xl leading-none">{result.accuracy}%</span>
+                <span className="text-lg sm:text-xl leading-none">{result.accuracy}%</span>
                 <span className="text-[9px] uppercase tracking-wider opacity-90">
                   {languageMode === 'malayalam' ? 'മാർക്ക്' : 'Score'}
                 </span>
@@ -523,32 +563,27 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
                       ? languageMode === 'malayalam' ? 'നല്ല ശ്രമം!' : 'Good Progress!'
                       : languageMode === 'malayalam' ? 'വീണ്ടും ശ്രമിക്കാം!' : 'Keep Practicing!'}
                   </h4>
-                  {result.accuracy >= 80 && (
-                    <Award className="w-4 h-4 text-amber-500" />
-                  )}
+                  {result.accuracy >= 80 && <Award className="w-4 h-4 text-amber-500 shrink-0" />}
                 </div>
-
                 {showMl && (
                   <p className="text-xs font-semibold text-emerald-900 malayalam-font mt-0.5">
                     {result.feedbackMl}
                   </p>
                 )}
                 {showEn && (
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    {result.feedbackEn}
-                  </p>
+                  <p className="text-xs text-slate-600 mt-0.5">{result.feedbackEn}</p>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center gap-3 bg-white/80 px-3.5 py-2 rounded-xl border border-slate-200/70 text-xs shrink-0 self-start sm:self-center">
+            <div className="flex items-center justify-around sm:justify-start gap-3 bg-white/80 px-3 py-1.5 rounded-xl border border-slate-200/70 text-xs shrink-0">
               <div className="text-center">
                 <span className="block font-bold text-slate-800 text-sm">{result.coverageRatio}%</span>
                 <span className="text-slate-500 text-[10px]">
                   {languageMode === 'malayalam' ? 'കവറേജ്' : 'Coverage'}
                 </span>
               </div>
-              <div className="w-px h-7 bg-slate-200" />
+              <div className="w-px h-6 bg-slate-200" />
               <div className="text-center">
                 <span className="block font-bold text-slate-800 text-sm">
                   {Math.max(0, 100 - result.overflowRatio)}%
@@ -562,105 +597,115 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
         </div>
       )}
 
-      {/* Stroke Tip */}
-      <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-600 flex items-start gap-2">
+      {/* Compact Mobile-First Toolbar + Full-Width Primary CTA on Phones */}
+      <div className="px-3.5 sm:px-4 py-3 bg-white border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        {/* Row 1 (always single line on 320px+): Ink colors + dot width selector + Undo/Clear */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            {/* Colors */}
+            <div className="flex items-center gap-1.5">
+              {BRUSH_COLORS.map(c => (
+                <button
+                  key={c.hex}
+                  onClick={() => setBrushColor(c.hex)}
+                  style={{ backgroundColor: c.hex }}
+                  className={`w-6 h-6 rounded-full transition-transform ${
+                    brushColor === c.hex
+                      ? 'ring-2 ring-offset-2 ring-orange-500 scale-110'
+                      : 'hover:scale-105 opacity-75'
+                  }`}
+                  aria-label={`Select ${c.name} ink`}
+                  title={c.name}
+                />
+              ))}
+            </div>
+
+            {/* Visual dot stroke widths (saves huge horizontal width on phones!) */}
+            <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg" role="group" aria-label="Brush width">
+              {BRUSH_SIZES.map(b => (
+                <button
+                  key={b.size}
+                  onClick={() => setBrushWidth(b.size)}
+                  className={`w-8 h-8 rounded-md flex items-center justify-center transition ${
+                    brushWidth === b.size ? 'bg-white shadow-sm' : 'hover:bg-white/60'
+                  }`}
+                  aria-label={languageMode === 'malayalam' ? b.labelMl : b.labelEn}
+                  aria-pressed={brushWidth === b.size}
+                  title={languageMode === 'malayalam' ? b.labelMl : b.labelEn}
+                >
+                  <span
+                    className="rounded-full bg-slate-800 block"
+                    style={{ width: `${b.dot}px`, height: `${b.dot}px` }}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Undo & Clear (40px+ touch targets) */}
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={handleUndo}
+              disabled={strokeHistory.length === 0}
+              className="flex items-center justify-center gap-1 min-w-[40px] min-h-[40px] px-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition"
+              title="Undo last stroke (Ctrl+Z)"
+              aria-label="Undo last stroke"
+            >
+              <Undo2 className="w-4 h-4" />
+              <span className="hidden lg:inline">{languageMode === 'malayalam' ? 'തിരികെ' : 'Undo'}</span>
+            </button>
+
+            <button
+              onClick={clearCanvas}
+              disabled={!hasStrokes && !result}
+              className="flex items-center justify-center gap-1 min-w-[40px] min-h-[40px] px-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition active:scale-95"
+              title="Clear canvas"
+              aria-label="Clear canvas"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span className="hidden lg:inline">{languageMode === 'malayalam' ? 'മായ്ക്കുക' : 'Clear'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Row 2 on mobile (inline right on desktop): Primary Check Drawing button */}
+        <button
+          onClick={handleCheckDrawing}
+          disabled={isEvaluating || !hasStrokes}
+          className="w-full sm:w-auto justify-center flex items-center gap-1.5 px-5 min-h-[44px] text-sm font-bold text-white bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-md shadow-orange-500/20 active:scale-[0.98] transition shrink-0"
+        >
+          <Sparkles className={`w-4 h-4 text-amber-200 ${isEvaluating ? 'animate-spin' : ''}`} />
+          <span>
+            {isEvaluating
+              ? (languageMode === 'malayalam' ? 'പരിശോധിക്കുന്നു...' : 'Checking...')
+              : (languageMode === 'malayalam' ? 'പരിശോധിക്കാം' : 'Check Drawing')}
+          </span>
+        </button>
+      </div>
+
+      {/* Stroke Tip (concise) */}
+      <div className="px-3.5 sm:px-4 py-2 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-600 flex items-start gap-1.5">
         <span className="font-bold text-orange-600 shrink-0">
           {languageMode === 'malayalam' ? 'സൂചന:' : 'Tip:'}
         </span>
-        <div className="space-y-0.5">
+        <div className="space-y-0.5 leading-snug">
           {showEn && <p className="text-slate-700">{letter.strokeInstructions.en}</p>}
           {showMl && <p className="text-emerald-800 malayalam-font">{letter.strokeInstructions.ml}</p>}
         </div>
       </div>
 
-      {/* Brush Settings & Actions Bar */}
-      <div className="px-4 py-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-4">
-          {/* Colors */}
-          <div className="flex items-center gap-1.5">
-            {BRUSH_COLORS.map(c => (
-              <button
-                key={c.hex}
-                onClick={() => setBrushColor(c.hex)}
-                style={{ backgroundColor: c.hex }}
-                className={`w-6 h-6 rounded-full transition-transform ${
-                  brushColor === c.hex
-                    ? 'ring-2 ring-offset-2 ring-orange-500 scale-110'
-                    : 'hover:scale-105 opacity-75'
-                }`}
-                aria-label={`Select ${c.name} ink`}
-                title={c.name}
-              />
-            ))}
-          </div>
-
-          {/* Width */}
-          <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg">
-            {BRUSH_SIZES.map(b => (
-              <button
-                key={b.size}
-                onClick={() => setBrushWidth(b.size)}
-                className={`px-2 py-1 text-[11px] rounded-md font-semibold transition ${
-                  brushWidth === b.size
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {languageMode === 'malayalam' ? b.labelMl : b.labelEn}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Actions */}
-        <div className="flex items-center gap-2 ml-auto">
-          <button
-            onClick={handleUndo}
-            disabled={strokeHistory.length === 0}
-            className="flex items-center gap-1 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition"
-            title="Undo last stroke (Ctrl+Z)"
-          >
-            <Undo2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{languageMode === 'malayalam' ? 'തിരികെ' : 'Undo'}</span>
-          </button>
-
-          <button
-            onClick={clearCanvas}
-            disabled={!hasStrokes && !result}
-            className="flex items-center gap-1 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition active:scale-95"
-            title="Clear canvas"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{languageMode === 'malayalam' ? 'മായ്ക്കുക' : 'Clear'}</span>
-          </button>
-
-          <button
-            onClick={handleCheckDrawing}
-            disabled={isEvaluating || !hasStrokes}
-            className="flex items-center gap-1.5 px-4 sm:px-5 py-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-md shadow-orange-500/20 active:scale-95 transition"
-          >
-            <Sparkles className={`w-4 h-4 text-amber-200 ${isEvaluating ? 'animate-spin' : ''}`} />
-            <span>
-              {isEvaluating
-                ? (languageMode === 'malayalam' ? 'പരിശോധിക്കുന്നു...' : 'Checking...')
-                : (languageMode === 'malayalam' ? 'പരിശോധിക്കാം' : 'Check Drawing')}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {/* Inline Prev / Next Navigation Footer */}
+      {/* Prev / Next Navigation Footer */}
       {(onPrev || onNext) && (
-        <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200/80 flex items-center justify-between gap-2">
+        <div className="px-3.5 sm:px-4 py-2.5 bg-slate-50/80 border-t border-slate-200/80 flex items-center justify-between gap-2">
           <button
             onClick={onPrev}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-xs transition active:scale-95"
+            className="flex items-center justify-center gap-1 px-3.5 min-h-[40px] rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-xs transition active:scale-95"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>{languageMode === 'malayalam' ? 'മുമ്പത്തെ' : 'Previous'}</span>
           </button>
 
-          <div className="text-[11px] text-slate-400 hidden sm:flex items-center gap-2">
+          <div className="text-[11px] text-slate-400 hidden sm:flex items-center gap-1.5">
             <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-mono">←</kbd>
             <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-mono">→</kbd>
             <span>{languageMode === 'malayalam' ? 'മാറ്റുക' : 'Navigate'}</span>
@@ -668,7 +713,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
 
           <button
             onClick={onNext}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs transition shadow-sm active:scale-95"
+            className="flex items-center justify-center gap-1 px-4 min-h-[40px] rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs transition shadow-sm active:scale-95"
           >
             <span>{languageMode === 'malayalam' ? 'അടുത്തത്' : 'Next Letter'}</span>
             <ChevronRight className="w-4 h-4" />

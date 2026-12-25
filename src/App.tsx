@@ -5,6 +5,7 @@ import { Navbar } from './components/Navbar';
 import { DrawingCanvas } from './components/DrawingCanvas';
 import { LetterCard } from './components/LetterCard';
 import { LetterSelector } from './components/LetterSelector';
+import { MobileLetterStrip } from './components/MobileLetterStrip';
 import { UyirMeiMatrix } from './components/UyirMeiMatrix';
 import { AlphabetQuiz } from './components/AlphabetQuiz';
 import { PenTool } from 'lucide-react';
@@ -102,7 +103,7 @@ export function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+    <div className="min-h-screen bg-slate-50 flex flex-col font-sans pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0">
       <Navbar
         languageMode={languageMode}
         onLanguageModeChange={setLanguageMode}
@@ -114,10 +115,20 @@ export function App() {
         totalCompoundLetters={ALL_UYIR_MEI_LETTERS.length}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-6">
         {activeMode === 'practice' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Primary Focus: Interactive Drawing Canvas with inline Prev/Next */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+            {/* Mobile Quick Letter Strip + Sheet Drawer (above canvas!) */}
+            <div className="lg:hidden">
+              <MobileLetterStrip
+                selectedLetter={selectedLetter}
+                onSelectLetter={setSelectedLetter}
+                scores={scores}
+                languageMode={languageMode}
+              />
+            </div>
+
+            {/* Primary Focus: Interactive Drawing Canvas */}
             <div className="lg:col-span-7 xl:col-span-8">
               <DrawingCanvas
                 key={selectedLetter.id}
@@ -131,14 +142,16 @@ export function App() {
               />
             </div>
 
-            {/* Companion Sidebar: Letter Selector + Compact Swaram Reference */}
+            {/* Desktop Sidebar: Full Selector + Compact Swaram Card (on mobile, only compact card appears below canvas!) */}
             <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-5">
-              <LetterSelector
-                selectedLetter={selectedLetter}
-                onSelectLetter={setSelectedLetter}
-                scores={scores}
-                languageMode={languageMode}
-              />
+              <div className="hidden lg:block">
+                <LetterSelector
+                  selectedLetter={selectedLetter}
+                  onSelectLetter={setSelectedLetter}
+                  scores={scores}
+                  languageMode={languageMode}
+                />
+              </div>
 
               <LetterCard
                 letter={selectedLetter}
@@ -150,7 +163,17 @@ export function App() {
         )}
 
         {activeMode === 'learn' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+            {/* Mobile Quick Letter Strip + Sheet Drawer */}
+            <div className="lg:hidden">
+              <MobileLetterStrip
+                selectedLetter={selectedLetter}
+                onSelectLetter={setSelectedLetter}
+                scores={scores}
+                languageMode={languageMode}
+              />
+            </div>
+
             <div className="lg:col-span-7 xl:col-span-8">
               <LetterCard
                 letter={selectedLetter}
@@ -162,14 +185,16 @@ export function App() {
             </div>
 
             <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-5">
-              <LetterSelector
-                selectedLetter={selectedLetter}
-                onSelectLetter={setSelectedLetter}
-                scores={scores}
-                languageMode={languageMode}
-              />
+              <div className="hidden lg:block">
+                <LetterSelector
+                  selectedLetter={selectedLetter}
+                  onSelectLetter={setSelectedLetter}
+                  scores={scores}
+                  languageMode={languageMode}
+                />
+              </div>
 
-              <div className="p-5 bg-gradient-to-br from-amber-50 to-orange-50 rounded-3xl border border-orange-200/80 shadow-sm text-center">
+              <div className="hidden lg:block p-5 bg-gradient-to-br from-amber-50 to-orange-50 rounded-3xl border border-orange-200/80 shadow-sm text-center">
                 <PenTool className="w-8 h-8 text-orange-600 mx-auto mb-2" />
                 <h4 className="font-bold text-slate-800 text-sm">
                   {languageMode === 'malayalam'
@@ -208,7 +233,7 @@ export function App() {
         )}
       </main>
 
-      <footer className="mt-8 bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+      <footer className="hidden md:block mt-8 bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p className="flex items-center gap-1.5">
             <span className="font-bold text-orange-600 tamil-font">தமிழ்</span>

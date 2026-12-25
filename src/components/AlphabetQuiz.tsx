@@ -223,18 +223,18 @@ export const AlphabetQuiz: React.FC<AlphabetQuizProps> = ({ languageMode, onPrac
   ];
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden p-5 sm:p-6 max-w-3xl mx-auto">
-      {/* Top Bar: Title + Stats */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+    <div className="bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden p-4 sm:p-6 max-w-3xl mx-auto">
+      {/* Top Bar: Title + Compact Stats */}
+      <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
             <Award className="w-5 h-5" />
           </div>
-          <div>
-            <h3 className="font-bold text-slate-800 text-base">
+          <div className="min-w-0">
+            <h3 className="font-bold text-slate-800 text-sm sm:text-base truncate">
               {languageMode === 'malayalam' ? 'അക്ഷര ക്വിസ്' : 'Alphabet Quiz'}
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-[11px] text-slate-500 hidden sm:block">
               {languageMode === 'malayalam'
                 ? 'നിങ്ങളുടെ തമിഴ് അറിവ് പരീക്ഷിക്കാം'
                 : 'Test recognition without spoiling answers'}
@@ -242,32 +242,29 @@ export const AlphabetQuiz: React.FC<AlphabetQuizProps> = ({ languageMode, onPrac
           </div>
         </div>
 
-        <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
           <div className="text-right">
-            <span className="text-[10px] uppercase tracking-wider text-slate-400 block font-semibold">
+            <span className="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 block font-semibold">
               {languageMode === 'malayalam' ? 'സ്കോർ' : 'Score'}
             </span>
-            <span className="text-lg font-extrabold text-orange-600">{correctCount * 10}</span>
+            <span className="text-base sm:text-lg font-extrabold text-orange-600 leading-tight">{correctCount * 10}</span>
           </div>
           <div className="text-right">
-            <span className="text-[10px] uppercase tracking-wider text-slate-400 block font-semibold">
-              {languageMode === 'malayalam' ? 'കൃത്യത' : 'Accuracy'}
+            <span className="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 block font-semibold">
+              {languageMode === 'malayalam' ? 'കൃത്യത' : 'Acc.'}
             </span>
-            <span className="text-lg font-extrabold text-slate-700">
+            <span className="text-base sm:text-lg font-extrabold text-slate-700 leading-tight">
               {totalAnswered > 0 ? `${accuracyPct}%` : '—'}
             </span>
           </div>
           {streak > 1 && (
-            <div className="bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200 text-center">
+            <div className="bg-amber-50 px-2 py-1 rounded-xl border border-amber-200 text-center">
               <span className="text-[10px] text-amber-700 font-bold block leading-tight">🔥 {streak}</span>
-              <span className="text-[9px] text-amber-600 font-semibold leading-tight">
-                {languageMode === 'malayalam' ? 'തുടർച്ച' : 'streak'}
-              </span>
             </div>
           )}
           <button
             onClick={resetQuiz}
-            className="p-2 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition"
             title="Restart quiz"
             aria-label="Restart quiz"
           >
@@ -276,13 +273,13 @@ export const AlphabetQuiz: React.FC<AlphabetQuizProps> = ({ languageMode, onPrac
         </div>
       </div>
 
-      {/* Scope Filter Chips */}
-      <div className="flex flex-wrap items-center gap-1.5 mt-4">
+      {/* Scope Filter Chips (single horizontally scrollable rail on mobile) */}
+      <div className="flex items-center gap-1.5 mt-3.5 overflow-x-auto no-scrollbar pb-0.5">
         {scopes.map(s => (
           <button
             key={s.id}
             onClick={() => setScope(s.id)}
-            className={`px-3 py-1 rounded-full text-xs font-semibold transition border ${
+            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition border whitespace-nowrap ${
               scope === s.id
                 ? 'bg-slate-900 text-white border-slate-900'
                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -406,8 +403,8 @@ export const AlphabetQuiz: React.FC<AlphabetQuizProps> = ({ languageMode, onPrac
               onClick={() => handleSelectOption(opt)}
               className={`p-4 sm:p-5 rounded-2xl border-2 transition-all flex flex-col items-center justify-center relative active:scale-95 min-h-[104px] ${btnStyle}`}
             >
-              {/* Keyboard badge */}
-              <span className="absolute top-2 left-2.5 text-[10px] font-mono text-slate-400">
+              {/* Keyboard badge (desktop only) */}
+              <span className="hidden sm:inline absolute top-2 left-2.5 text-[10px] font-mono text-slate-400">
                 {idx + 1}
               </span>
 

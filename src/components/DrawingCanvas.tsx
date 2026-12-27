@@ -14,7 +14,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
-  EyeOff
+  EyeOff,
+  X
 } from 'lucide-react';
 
 interface DrawingCanvasProps {
@@ -71,6 +72,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   const [brushWidth, setBrushWidth] = useState(14);
   const [guideOpacity, setGuideOpacity] = useState<number>(0.25);
   const [result, setResult] = useState<DrawingResult | null>(null);
+  const [toastDismissed, setToastDismissed] = useState(false);
   const [showOverlay, setShowOverlay] = useState(false);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [showAnimation, setShowAnimation] = useState(false);
@@ -258,6 +260,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     window.setTimeout(() => {
       const evaluation = evaluateDrawing(canvas, letter.letter, letterFontSize);
       setResult(evaluation);
+      setToastDismissed(false);
       setShowOverlay(!!evaluation.overlayDataUrl);
       setIsEvaluating(false);
 
@@ -526,10 +529,89 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
         </div>
       </div>
 
-      {/* Accuracy Evaluation Result Card */}
+      {/* Mobile Top Toast (sm:hidden) — zero layout jump, instant feedback above the fold */}
+      {result && !toastDismissed && (
+        <div
+          className="sm:hidden fixed top-[calc(0.6rem+env(safe-area-inset-top,0px))] inset-x-3 z-50 pointer-events-none"
+          role="status"
+          aria-live="polite"
+        >
+          <div
+            className={`pointer-events-auto rounded-2xl border shadow-2xl shadow-slate-900/15 backdrop-blur-md p-3 animate-slide-down ${
+              result.accuracy >= 75
+                ? 'bg-emerald-50/95 border-emerald-300 ring-1 ring-emerald-200'
+                : result.accuracy >= 50
+                ? 'bg-amber-50/95 border-amber-300 ring-1 ring-amber-200'
+                : 'bg-rose-50/95 border-rose-300 ring-1 ring-rose-200'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <div
+                className={`w-12 h-12 rounded-xl flex flex-col items-center justify-center font-bold shadow-sm shrink-0 ${
+                  result.accuracy >= 75
+                    ? 'bg-emerald-600 text-white'
+                    : result.accuracy >= 50
+                    ? 'bg-amber-500 text-white'
+                    : 'bg-rose-500 text-white'
+                }`}
+              >
+                <span className="text-base leading-none">{result.accuracy}%</span>
+                <span className="text-[8px] uppercase tracking-wider opacity-90 mt-0.5">
+                  {languageMode === 'malayalam' ? 'മാർക്ക്' : 'Score'}
+                </span>
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1">
+                  <h4 className="font-bold text-slate-800 text-sm leading-tight truncate">
+                    {result.accuracy >= 75
+                      ? languageMode === 'malayalam' ? 'അതിഗംഭീരം!' : 'Excellent Drawing!'
+                      : result.accuracy >= 50
+                      ? languageMode === 'malayalam' ? 'നല്ല ശ്രമം!' : 'Good Progress!'
+                      : languageMode === 'malayalam' ? 'വീണ്ടും ശ്രമിക്കാം!' : 'Keep Practicing!'}
+                  </h4>
+                  {result.accuracy >= 80 && <Award className="w-4 h-4 text-amber-500 shrink-0" />}
+                </div>
+                {showMl && (
+                  <p className="text-[11px] font-semibold text-emerald-900 malayalam-font mt-0.5 leading-snug">
+                    {result.feedbackMl}
+                  </p>
+                )}
+                {showEn && (
+                  <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                    {result.feedbackEn}
+                  </p>
+                )}
+
+                <div className="flex items-center gap-3 mt-1.5 text-[10px] font-semibold text-slate-600">
+                  <span>
+                    <strong className="text-slate-800">{result.coverageRatio}%</strong>{' '}
+                    {languageMode === 'malayalam' ? 'കവറേജ്' : 'Coverage'}
+                  </span>
+                  <span className="text-slate-300">|</span>
+                  <span>
+                    <strong className="text-slate-800">{Math.max(0, 100 - result.overflowRatio)}%</strong>{' '}
+                    {languageMode === 'malayalam' ? 'കൃത്യത' : 'Precision'}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setToastDismissed(true)}
+                className="min-w-[32px] min-h-[32px] -mt-1 -mr-1 flex items-center justify-center rounded-xl text-slate-500 hover:bg-white/70 active:scale-95 transition shrink-0"
+                aria-label="Dismiss result"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop Inline Accuracy Evaluation Result Card (hidden on mobile where top toast is shown) */}
       {result && (
         <div
-          className={`px-3.5 sm:px-4 py-3 border-t animate-fade-in ${
+          className={`hidden sm:block px-4 py-3 border-t animate-fade-in ${
             result.accuracy >= 75
               ? 'bg-emerald-50/90 border-emerald-200'
               : result.accuracy >= 50

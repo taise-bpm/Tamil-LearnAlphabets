@@ -6,7 +6,8 @@ import {
   Grid3X3,
   Trophy,
   Languages,
-  CheckCircle2
+  CheckCircle2,
+  Info
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -154,6 +155,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Languages className="w-3.5 h-3.5 shrink-0" />
                 <span>{compactLangLabel}</span>
               </button>
+
+              <button
+                onClick={() => onActiveModeChange('about')}
+                aria-label="About developer"
+                aria-current={activeMode === 'about' ? 'page' : undefined}
+                title="About developer"
+                className={`w-[34px] h-[34px] rounded-xl border flex items-center justify-center transition active:scale-95 ${
+                  activeMode === 'about'
+                    ? 'bg-orange-600 text-white border-orange-700'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                }`}
+              >
+                <Info className="w-4 h-4" />
+              </button>
             </div>
 
             {/* Desktop Controls: Full Language Switcher + Progress Bar */}
@@ -238,40 +253,57 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Desktop Navigation Tabs (hidden on mobile where bottom nav takes over) */}
           <nav
-            className="hidden md:flex gap-1.5 border-t border-slate-100 py-2"
+            className="hidden md:flex items-center justify-between gap-2 border-t border-slate-100 py-2"
             aria-label="Tutor modes"
           >
-            {modes.map(m => {
-              const isActive = activeMode === m.id;
-              return (
-                <button
-                  key={m.id}
-                  onClick={() => onActiveModeChange(m.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                    isActive
-                      ? 'bg-orange-600 text-white shadow-sm shadow-orange-500/20'
-                      : 'bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900'
-                  }`}
-                >
-                  {m.icon}
-                  {languageMode === 'malayalam' && (
-                    <span className="malayalam-font">{m.labelMl}</span>
-                  )}
-                  {languageMode === 'english' && (
-                    <span>{m.labelEn}</span>
-                  )}
-                  {languageMode === 'both' && (
-                    <>
-                      <span className="tamil-font">{m.labelTa}</span>
-                      <span className={isActive ? 'text-orange-100' : 'text-slate-400'}>
-                        {showEn ? `(${m.labelEn})` : showMl ? `(${m.labelMl})` : ''}
-                      </span>
-                    </>
-                  )}
-                </button>
-              );
-            })}
+            <div className="flex gap-1.5">
+              {modes.map(m => {
+                const isActive = activeMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    onClick={() => onActiveModeChange(m.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                      isActive
+                        ? 'bg-orange-600 text-white shadow-sm shadow-orange-500/20'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900'
+                    }`}
+                  >
+                    {m.icon}
+                    {languageMode === 'malayalam' && (
+                      <span className="malayalam-font">{m.labelMl}</span>
+                    )}
+                    {languageMode === 'english' && (
+                      <span>{m.labelEn}</span>
+                    )}
+                    {languageMode === 'both' && (
+                      <>
+                        <span className="tamil-font">{m.labelTa}</span>
+                        <span className={isActive ? 'text-orange-100' : 'text-slate-400'}>
+                          {showEn ? `(${m.labelEn})` : showMl ? `(${m.labelMl})` : ''}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              onClick={() => onActiveModeChange('about')}
+              aria-current={activeMode === 'about' ? 'page' : undefined}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                activeMode === 'about'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200/70'
+              }`}
+            >
+              <Info className="w-4 h-4" />
+              <span>
+                {languageMode === 'malayalam' ? 'ഡെവലപ്പർ' : 'About'}
+              </span>
+            </button>
           </nav>
         </div>
       </header>

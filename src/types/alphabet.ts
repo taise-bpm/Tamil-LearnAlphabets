@@ -2,7 +2,7 @@ export type LetterCategory = 'uyir' | 'ayutham' | 'mei' | 'grantha' | 'uyir-mei'
 
 export type LanguageSupportMode = 'both' | 'malayalam' | 'english';
 
-export type PracticeMode = 'learn' | 'practice' | 'quiz' | 'grid';
+export type PracticeMode = 'learn' | 'practice' | 'quiz' | 'grid' | 'about';
 
 export interface TamilLetter {
   id: string;

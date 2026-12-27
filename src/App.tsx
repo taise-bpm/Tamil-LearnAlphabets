@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { TamilLetter, LanguageSupportMode, PracticeMode } from './types/alphabet';
 import { UYIR_LETTERS, ALL_LETTERS, ALL_UYIR_MEI_LETTERS } from './data/tamilAlphabet';
+import { trackModeView } from './utils/analytics';
 import { Navbar } from './components/Navbar';
 import { DrawingCanvas } from './components/DrawingCanvas';
 import { LetterCard } from './components/LetterCard';
@@ -8,6 +9,7 @@ import { LetterSelector } from './components/LetterSelector';
 import { MobileLetterStrip } from './components/MobileLetterStrip';
 import { UyirMeiMatrix } from './components/UyirMeiMatrix';
 import { AlphabetQuiz } from './components/AlphabetQuiz';
+import { AboutPage } from './components/AboutPage';
 import { PenTool } from 'lucide-react';
 
 const CORE_IDS = new Set(ALL_LETTERS.map(l => l.id));
@@ -19,6 +21,7 @@ export function App() {
     return (saved === 'both' || saved === 'malayalam' || saved === 'english') ? saved : 'both';
   });
   const [activeMode, setActiveMode] = useState<PracticeMode>('practice');
+  const isFirstModeRender = useRef(true);
   const [scores, setScores] = useState<Record<string, number>>(() => {
     try {
       const saved = localStorage.getItem('tamil_tutor_scores');
@@ -35,6 +38,15 @@ export function App() {
   useEffect(() => {
     localStorage.setItem('tamil_tutor_scores', JSON.stringify(scores));
   }, [scores]);
+
+  // Track tab/mode switches as virtual page views (skips initial mount to avoid double-counting)
+  useEffect(() => {
+    if (isFirstModeRender.current) {
+      isFirstModeRender.current = false;
+      return;
+    }
+    trackModeView(activeMode);
+  }, [activeMode]);
 
   const handleMastered = useCallback((letterId: string, score: number) => {
     setScores(prev => ({
@@ -231,6 +243,10 @@ export function App() {
             onPracticeLetter={handlePracticeFromAnywhere}
           />
         )}
+
+        {activeMode === 'about' && (
+          <AboutPage languageMode={languageMode} />
+        )}
       </main>
 
       <footer className="hidden md:block mt-8 bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
@@ -251,11 +267,26 @@ export function App() {
               </>
             )}
           </p>
-          <p className="text-[11px] text-slate-400">
-            {languageMode === 'malayalam'
-              ? 'തത്സമയ അക്ഷര പരിശോധനയും ഉച്ചാരണ സഹായിയും'
-              : 'Interactive handwriting evaluation & audio pronunciation'}
-          </p>
+          <div className="flex items-center gap-3 text-[11px] text-slate-500">
+            <button
+              onClick={() => {
+                setActiveMode('about');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="font-semibold text-orange-600 hover:text-orange-700 hover:underline transition"
+            >
+              {languageMode === 'malayalam' ? 'ഡെവലപ്പർ & പിന്തുണ (Taise.in)' : 'About & Support (Taise.in)'}
+            </button>
+            <span className="text-slate-300">•</span>
+            <a
+              href="https://buymeacoffee.com/taise"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-rose-600 hover:text-rose-700 hover:underline transition"
+            >
+              Buy me a Biriyani 🍛
+            </a>
+          </div>
         </div>
       </footer>
     </div>

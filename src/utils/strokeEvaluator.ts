@@ -2,8 +2,9 @@ import { DrawingResult } from '../types/alphabet';
 
 /**
  * Evaluates the user's canvas drawing against a target Tamil letter.
- * Uses off-screen rasterization, dilation tolerance for natural handwriting variance,
- * and calculates intersection over target + stroke discipline.
+ * Uses off-screen rasterization with proportional stroke tolerance,
+ * F1 harmonic balance between coverage & precision, and negative-space
+ * (interior void fill) detection to reject scribbles and solid blobs.
  */
 export function evaluateDrawing(
   userCanvas: HTMLCanvasElement,
@@ -30,7 +31,7 @@ export function evaluateDrawing(
   }
 
   // If user drew almost nothing
-  if (userPixelCount < 100) {
+  if (userPixelCount < 80) {
     return {
       accuracy: 0,
       rating: 'try-again',
@@ -51,7 +52,6 @@ export function evaluateDrawing(
     return defaultResult(50);
   }
 
-  // Draw target letter centered
   targetCtx.clearRect(0, 0, width, height);
   targetCtx.font = `bold ${fontSize}px "Noto Sans Tamil", "Mukta Malar", sans-serif`;
   targetCtx.textAlign = 'center';
@@ -90,9 +90,10 @@ export function evaluateDrawing(
     return defaultResult(50);
   }
 
-  // 4. Create a dilated target mask (tolerance buffer for handwriting stroke width)
-  // Fill every pixel inside a circular tolerance radius around target strokes
-  const toleranceRadius = 14;
+  // 4. Create a proportionally dilated target mask.
+  // Scales with fontSize (~8px for 245px single letters, ~4px for 135px compounds)
+  // so natural finger wobble is forgiven without filling hollow loops inside letters.
+  const toleranceRadius = Math.max(4, Math.min(9, Math.round(fontSize * 0.032)));
   const rSq = toleranceRadius * toleranceRadius;
   const dilatedTarget = new Uint8Array(width * height);
 
@@ -120,9 +121,11 @@ export function evaluateDrawing(
     }
   }
 
-  // 5. Measure coverage and precision, and build a visual hit/miss overlay
+  // 5. Measure precision, overflow, negative-space fill, and build visual overlay
   let matchedUserPixels = 0;
   let outOfBoundsUserPixels = 0;
+  let totalVoidPixels = 0;
+  let filledVoidPixels = 0;
 
   const overlayCanvas = document.createElement('canvas');
   overlayCanvas.width = width;
@@ -131,13 +134,23 @@ export function evaluateDrawing(
   const overlayData = overlayCtx ? overlayCtx.createImageData(width, height) : null;
 
   for (let y = 0; y < height; y++) {
+    const insideTargetBoxY = y >= targetMinY && y <= targetMaxY;
     for (let x = 0; x < width; x++) {
       const pixelIdx = y * width + x;
       const idx = pixelIdx * 4;
       const userAlpha = userPixels[idx + 3];
       const onGuide = dilatedTarget[pixelIdx] === 1;
+      const isUserInk = userAlpha > 30;
 
-      if (userAlpha > 30) {
+      // Track negative space (empty holes & gaps inside the letter's bounding box)
+      if (insideTargetBoxY && x >= targetMinX && x <= targetMaxX && !onGuide) {
+        totalVoidPixels++;
+        if (isUserInk) {
+          filledVoidPixels++;
+        }
+      }
+
+      if (isUserInk) {
         if (onGuide) {
           matchedUserPixels++;
           if (overlayData) {
@@ -165,9 +178,8 @@ export function evaluateDrawing(
     overlayDataUrl = overlayCanvas.toDataURL();
   }
 
-  // Check target coverage: what fraction of the target's primary areas were touched?
-  // Downsample to grid cells (e.g. 10x10 blocks) to check structural shape completeness
-  const blockSize = 16;
+  // 6. Check structural target coverage using a compact block grid
+  const blockSize = Math.max(8, Math.round(fontSize * 0.055));
   const gridW = Math.ceil(width / blockSize);
   const gridH = Math.ceil(height / blockSize);
   const targetBlocks = new Uint8Array(gridW * gridH);
@@ -197,10 +209,13 @@ export function evaluateDrawing(
     }
   }
 
-  const blockCoverage = totalTargetBlocks > 0 ? (matchedBlocks / totalTargetBlocks) : 0;
-  const precision = userPixelCount > 0 ? (matchedUserPixels / userPixelCount) : 0;
+  const blockCoverage = totalTargetBlocks > 0 ? matchedBlocks / totalTargetBlocks : 0;
+  const precision = userPixelCount > 0 ? matchedUserPixels / userPixelCount : 0;
+  const overflowRatio = userPixelCount > 0 ? outOfBoundsUserPixels / userPixelCount : 0;
+  const voidFillRatio = totalVoidPixels > 0 ? filledVoidPixels / totalVoidPixels : 0;
+  const inkRatio = targetPixelCount > 0 ? userPixelCount / targetPixelCount : 0;
 
-  // Bounding box aspect & placement penalty if user drew in a totally wrong spot or tiny corner
+  // 7. Bounding box fitness (no artificial 0.5 floor!)
   const targetWidthSpan = Math.max(1, targetMaxX - targetMinX);
   const targetHeightSpan = Math.max(1, targetMaxY - targetMinY);
   const userWidthSpan = Math.max(1, userMaxX - userMinX);
@@ -208,14 +223,49 @@ export function evaluateDrawing(
 
   const widthRatio = Math.min(userWidthSpan / targetWidthSpan, targetWidthSpan / userWidthSpan);
   const heightRatio = Math.min(userHeightSpan / targetHeightSpan, targetHeightSpan / userHeightSpan);
-  const scaleFitness = Math.max(0.5, (widthRatio + heightRatio) / 2);
+  const scaleFitness = (widthRatio + heightRatio) / 2;
 
-  // Weighted accuracy score: 60% shape coverage, 30% precision, 10% bounding scale
-  let rawScore = (blockCoverage * 0.60 + precision * 0.30 + scaleFitness * 0.10) * 100;
+  // 8. Harmonic mean (F1) ensures BOTH coverage AND precision must be high!
+  // A scribble with 100% coverage & 20% precision drops from 76% (old linear sum) to ~33% before penalties.
+  const f1 =
+    blockCoverage + precision > 0
+      ? (2 * blockCoverage * precision) / (blockCoverage + precision)
+      : 0;
 
-  // Penalize excessive scribble
-  if (userPixelCount > targetPixelCount * 3.5) {
-    rawScore = Math.max(20, rawScore * 0.7);
+  let rawScore = (f1 * 0.9 + scaleFitness * 0.1) * 100;
+
+  // 9. Detect scribbles / solid blobs / heavy over-painting
+  let isScribble = false;
+
+  // Painting over the hollow interior / negative space of the letter
+  if (totalVoidPixels > 1200 && voidFillRatio > 0.25) {
+    const voidPenalty = Math.max(0.15, 1 - (voidFillRatio - 0.25) * 1.6);
+    rawScore *= voidPenalty;
+    if (voidFillRatio > 0.4) {
+      isScribble = true;
+    }
+  }
+
+  // Using far more ink than the entire bold glyph itself
+  if (inkRatio > 1.5) {
+    const inkPenalty = Math.max(0.2, 1.5 / inkRatio);
+    rawScore *= inkPenalty;
+    if (inkRatio > 1.9) {
+      isScribble = true;
+    }
+  }
+
+  // More than half of the drawn ink lies outside the guide
+  if (precision < 0.48) {
+    rawScore *= Math.max(0.25, precision / 0.48);
+    if (precision < 0.35) {
+      isScribble = true;
+    }
+  }
+
+  // Cap scribble attempts so they can never earn a passing/mastery score
+  if (isScribble) {
+    rawScore = Math.min(rawScore, 25);
   }
 
   const accuracy = Math.min(99, Math.max(0, Math.round(rawScore)));
@@ -224,7 +274,11 @@ export function evaluateDrawing(
   let feedbackEn = '';
   let feedbackMl = '';
 
-  if (accuracy >= 80) {
+  if (isScribble) {
+    rating = 'try-again';
+    feedbackEn = 'Too much scribbling outside the letter lines. Try tracing cleanly along the guide!';
+    feedbackMl = 'അക്ഷരത്തിന്റെ വരകൾക്ക് പുറത്തായി വളരെയധികം വരച്ചിട്ടുണ്ട്. മാതൃകാ വരകളിലൂടെ മാത്രം വൃത്തിയായി വരയ്ക്കൂ!';
+  } else if (accuracy >= 80) {
     rating = 'perfect';
     feedbackEn = 'Outstanding! Beautiful strokes and accurate form!';
     feedbackMl = 'അതിഗംഭീരം! മനോഹരമായും കൃത്യമായും എഴുതി!';
@@ -248,7 +302,7 @@ export function evaluateDrawing(
     feedbackEn,
     feedbackMl,
     coverageRatio: Math.round(blockCoverage * 100),
-    overflowRatio: Math.round((outOfBoundsUserPixels / (userPixelCount || 1)) * 100),
+    overflowRatio: Math.round(overflowRatio * 100),
     matchedPixels: matchedUserPixels,
     overlayDataUrl
   };
